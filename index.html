@@ -1,1465 +1,169 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GroqForge — AI Code Studio</title>
-  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/tokyo-night-dark.min.css" />
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
-  <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
-
-    :root {
-      color-scheme: dark;
-    }
-
-    body {
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-      background-color: #090d16;
-      color: #e2e8f0;
-    }
-
-    code, pre, .font-mono {
-      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    }
-
-    /* Custom subtle scrollbars */
-    ::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
-    }
-    ::-webkit-scrollbar-track {
-      background: #0b101b;
-    }
-    ::-webkit-scrollbar-thumb {
-      background: #243047;
-      border-radius: 9999px;
-    }
-    ::-webkit-scrollbar-thumb:hover {
-      background: #364768;
-    }
-
-    .hljs {
-      background: transparent !important;
-      padding: 0 !important;
-    }
-
-    @keyframes pulse-dot {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.45; transform: scale(0.85); }
-    }
-    .animate-pulse-dot {
-      animation: pulse-dot 1.4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-    }
-  </style>
-</head>
-<body class="min-h-screen flex flex-col antialiased selection:bg-orange-500/30 selection:text-orange-200">
-
-  <!-- Top Navigation Bar -->
-  <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-[#0b101b]/95 backdrop-blur-md">
-    <div class="max-w-[1440px] mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-2.5">
-        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-orange-500 to-amber-500 flex items-center justify-center shadow-lg shadow-orange-500/20">
-          <i data-lucide="zap" class="w-4 h-4 text-slate-950 stroke-[2.5]"></i>
-        </div>
-        <div>
-          <div class="flex items-center gap-2">
-            <h1 class="text-sm sm:text-base font-bold tracking-tight text-white">GroqForge</h1>
-            <span class="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-orange-500/15 text-orange-400 border border-orange-500/30">LPU Code Studio</span>
-          </div>
-          <p class="text-[11px] text-slate-400 hidden sm:block">Ultra-fast code generation powered by GroqCloud API</p>
-        </div>
-      </div>
-
-      <div class="flex items-center gap-2">
-        <button id="btn-history-toggle" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800/80 hover:bg-slate-700/80 text-slate-200 border border-slate-700/70 transition">
-          <i data-lucide="history" class="w-3.5 h-3.5 text-slate-400"></i>
-          <span>History</span>
-          <span id="history-count" class="px-1.5 py-0.2 rounded-full text-[10px] bg-slate-700 text-slate-300">0</span>
-        </button>
-
-        <button id="btn-gh-modal" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition bg-slate-800/80 hover:bg-slate-700/80 border-slate-700/70 text-slate-200">
-          <span id="gh-status-dot" class="w-2 h-2 rounded-full bg-slate-500"></span>
-          <span id="gh-status-label">GitHub</span>
-          <i data-lucide="git-branch" class="w-3.5 h-3.5 text-slate-400"></i>
-        </button>
-
-        <button id="btn-api-modal" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition bg-slate-800/80 hover:bg-slate-700/80 border-slate-700/70 text-slate-200">
-          <span id="api-status-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
-          <span id="api-status-label">API Key</span>
-          <i data-lucide="key-round" class="w-3.5 h-3.5 text-slate-400"></i>
-        </button>
-      </div>
-    </div>
-  </header>
-
-  <!-- Main Workspace -->
-  <main class="flex-1 max-w-[1440px] w-full mx-auto p-3 sm:p-4 lg:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4">
-
-    <!-- Left Column: Controls & Prompt Composer -->
-    <section class="lg:col-span-5 flex flex-col gap-3.5">
-
-      <!-- Configuration Card -->
-      <div class="rounded-xl border border-slate-800/90 bg-[#0e1422] p-3.5 shadow-sm">
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <!-- Model Selector -->
-          <div>
-            <label for="select-model" class="block text-[11px] font-medium uppercase tracking-wider text-slate-400 mb-1">Groq Model</label>
-            <select id="select-model" class="w-full rounded-lg bg-slate-900/90 border border-slate-700/80 px-2.5 py-2 text-xs text-slate-100 focus:outline-none focus:border-orange-500 transition">
-              <option value="openai/gpt-oss-120b">openai/gpt-oss-120b (~500 t/s)</option>
-              <option value="qwen/qwen3.8-27b">qwen/qwen3.8-27b (~450 t/s)</option>
-              <option value="openai/gpt-oss-20b">openai/gpt-oss-20b (~1000 t/s)</option>
-            </select>
-          </div>
-
-          <!-- Target Language -->
-          <div>
-            <label for="select-lang" class="block text-[11px] font-medium uppercase tracking-wider text-slate-400 mb-1">Target Stack</label>
-            <select id="select-lang" class="w-full rounded-lg bg-slate-900/90 border border-slate-700/80 px-2.5 py-2 text-xs text-slate-100 focus:outline-none focus:border-orange-500 transition">
-              <option value="auto">Auto-Detect Best Stack</option>
-              <option value="Python">Python 3.12+</option>
-              <option value="HTML/CSS/JS">HTML / CSS / JS (Single File)</option>
-              <option value="TypeScript">TypeScript / Node.js</option>
-              <option value="React">React + Tailwind</option>
-              <option value="SQL">SQL (PostgreSQL / SQLite)</option>
-              <option value="Bash">Bash / Termux Automation</option>
-              <option value="Rust">Rust</option>
-            </select>
-          </div>
-        </div>
-
-        <!-- Engineering Persona Pills -->
-        <div class="mt-3">
-          <div class="flex items-center justify-between mb-1.5">
-            <span class="text-[11px] font-medium uppercase tracking-wider text-slate-400">Code Quality Mode</span>
-            <span id="temp-display" class="text-[11px] font-mono text-slate-400">Temp: 0.2</span>
-          </div>
-          <div id="mode-pills" class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-            <button type="button" data-mode="architect" class="mode-pill px-2 py-1.5 rounded-lg text-[11px] font-medium border text-center transition bg-orange-500/15 border-orange-500/50 text-orange-300">
-              Architect
-            </button>
-            <button type="button" data-mode="algorithmic" class="mode-pill px-2 py-1.5 rounded-lg text-[11px] font-medium border text-center transition bg-slate-900/70 border-slate-800 text-slate-400 hover:text-slate-200">
-              Performance
-            </button>
-            <button type="button" data-mode="bot" class="mode-pill px-2 py-1.5 rounded-lg text-[11px] font-medium border text-center transition bg-slate-900/70 border-slate-800 text-slate-400 hover:text-slate-200">
-              Bot / CLI
-            </button>
-            <button type="button" data-mode="ui" class="mode-pill px-2 py-1.5 rounded-lg text-[11px] font-medium border text-center transition bg-slate-900/70 border-slate-800 text-slate-400 hover:text-slate-200">
-              UI Studio
-            </button>
-          </div>
-        </div>
-
-        <!-- Temperature & Stream Toggle -->
-        <div class="mt-3 pt-3 border-t border-slate-800/80 flex items-center justify-between gap-4">
-          <div class="flex-1 flex items-center gap-2">
-            <span class="text-[11px] text-slate-400">Creativity</span>
-            <input id="input-temp" type="range" min="0.1" max="1.0" step="0.1" value="0.2" class="w-full accent-orange-500 cursor-pointer h-1.5 bg-slate-800 rounded-lg" />
-          </div>
-          <label class="inline-flex items-center gap-2 cursor-pointer select-none">
-            <input id="toggle-stream" type="checkbox" checked class="sr-only peer" />
-            <div class="w-8 h-4 bg-slate-800 rounded-full peer peer-checked:bg-orange-500 relative transition after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:after:translate-x-4"></div>
-            <span class="text-[11px] text-slate-300 font-medium">Stream</span>
-          </label>
-        </div>
-      </div>
-
-      <!-- Prompt Input Card -->
-      <div class="rounded-xl border border-slate-800/90 bg-[#0e1422] p-3.5 flex flex-col gap-3 flex-1 shadow-sm">
-        <div class="flex items-center justify-between">
-          <label for="prompt-input" class="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
-            <i data-lucide="terminal" class="w-3.5 h-3.5 text-orange-400"></i>
-            <span>Describe What to Build</span>
-          </label>
-          <button id="btn-clear-prompt" type="button" class="text-[11px] text-slate-500 hover:text-slate-300 transition">Clear</button>
-        </div>
-
-        <textarea id="prompt-input" rows="6" placeholder="e.g., Build an async Python Telegram quiz bot with SQLite score tracking, inline keyboard buttons, and clean error handling..." class="w-full flex-1 min-h-[140px] rounded-lg bg-slate-900/90 border border-slate-700/80 p-3 text-xs sm:text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-orange-500 resize-y leading-relaxed"></textarea>
-
-        <!-- Quick Starter Chips -->
-        <div>
-          <span class="block text-[10px] font-medium uppercase tracking-wider text-slate-500 mb-1.5">Quick Starters</span>
-          <div class="flex flex-wrap gap-1.5">
-            <button type="button" data-starter="telegram" class="starter-btn px-2.5 py-1 rounded-md text-[11px] bg-slate-800/80 hover:bg-slate-700/80 text-slate-300 border border-slate-700/60 transition">
-              Python Telegram Bot
-            </button>
-            <button type="button" data-starter="ratelimit" class="starter-btn px-2.5 py-1 rounded-md text-[11px] bg-slate-800/80 hover:bg-slate-700/80 text-slate-300 border border-slate-700/60 transition">
-              FastAPI Rate Limiter
-            </button>
-            <button type="button" data-starter="widget" class="starter-btn px-2.5 py-1 rounded-md text-[11px] bg-slate-800/80 hover:bg-slate-700/80 text-slate-300 border border-slate-700/60 transition">
-              HTML Pomodoro Timer
-            </button>
-            <button type="button" data-starter="sql" class="starter-btn px-2.5 py-1 rounded-md text-[11px] bg-slate-800/80 hover:bg-slate-700/80 text-slate-300 border border-slate-700/60 transition">
-              SQL Retention Query
-            </button>
-          </div>
-        </div>
-
-        <!-- Generate & Demo Buttons -->
-        <div class="flex flex-wrap items-center gap-2 pt-1">
-          <button id="btn-generate" type="button" class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-xs sm:text-sm font-semibold bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-400 hover:to-amber-400 text-slate-950 shadow-lg shadow-orange-500/20 transition disabled:opacity-50 disabled:cursor-not-allowed">
-            <i data-lucide="sparkles" class="w-4 h-4"></i>
-            <span id="btn-generate-label">Generate Code</span>
-          </button>
-
-          <button id="btn-stop" type="button" class="hidden inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg text-xs font-semibold bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 transition">
-            <i data-lucide="square" class="w-3.5 h-3.5"></i>
-            <span>Stop</span>
-          </button>
-
-          <button id="btn-demo" type="button" title="Test the studio without an API key" class="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
-            <i data-lucide="play" class="w-3.5 h-3.5 text-emerald-400"></i>
-            <span>Demo</span>
-          </button>
-        </div>
-        <p class="text-[11px] text-slate-500 flex items-center justify-between">
-          <span>Press <kbd class="px-1 py-0.5 rounded bg-slate-800 text-slate-300 font-mono text-[10px]">Ctrl</kbd> + <kbd class="px-1 py-0.5 rounded bg-slate-800 text-slate-300 font-mono text-[10px]">Enter</kbd> to run</span>
-          <span id="error-inline" class="text-rose-400 hidden"></span>
-        </p>
-      </div>
-    </section>
-
-    <!-- Right Column: Output Studio -->
-    <section class="lg:col-span-7 flex flex-col rounded-xl border border-slate-800/90 bg-[#0e1422] overflow-hidden shadow-sm min-h-[520px]">
-
-      <!-- Output Toolbar -->
-      <div class="px-3.5 py-2.5 border-b border-slate-800/90 bg-[#0b101b] flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-1">
-          <button id="tab-code" type="button" class="output-tab px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-white transition flex items-center gap-1.5">
-            <i data-lucide="code-2" class="w-3.5 h-3.5 text-orange-400"></i>
-            <span>Code</span>
-          </button>
-          <button id="tab-notes" type="button" class="output-tab px-3 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-200 transition flex items-center gap-1.5">
-            <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
-            <span>Architecture & Notes</span>
-          </button>
-          <button id="tab-preview" type="button" class="output-tab hidden px-3 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-200 transition flex items-center gap-1.5">
-            <i data-lucide="eye" class="w-3.5 h-3.5 text-emerald-400"></i>
-            <span>Live Preview</span>
-          </button>
-        </div>
-
-        <div class="flex items-center gap-1.5">
-          <span id="detected-lang-badge" class="hidden px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-slate-800 text-cyan-300 border border-slate-700">python</span>
-          <button id="btn-copy" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700/80 transition disabled:opacity-40" disabled>
-            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
-            <span>Copy</span>
-          </button>
-          <button id="btn-push-gh" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 transition disabled:opacity-40" disabled>
-            <i data-lucide="upload-cloud" class="w-3.5 h-3.5"></i>
-            <span>Push to GitHub</span>
-          </button>
-          <button id="btn-download" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700/80 transition disabled:opacity-40" disabled>
-            <i data-lucide="download" class="w-3.5 h-3.5"></i>
-            <span>Download</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- Telemetry Bar -->
-      <div id="metrics-bar" class="px-3.5 py-1.5 border-b border-slate-800/70 bg-slate-900/40 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
-        <div class="flex items-center gap-3">
-          <span class="flex items-center gap-1.5">
-            <span id="gen-indicator" class="w-2 h-2 rounded-full bg-slate-600"></span>
-            <span id="gen-status-text">Ready</span>
-          </span>
-          <span id="metric-model" class="hidden sm:inline font-mono text-slate-500"></span>
-        </div>
-        <div class="flex items-center gap-3 font-mono">
-          <span id="metric-speed">-- tok/s</span>
-          <span id="metric-latency">-- ms</span>
-          <span id="metric-tokens">0 tokens</span>
-        </div>
-      </div>
-
-      <!-- Output Content Area -->
-      <div class="flex-1 relative overflow-auto bg-[#0a0e18]">
-        <!-- Code Panel -->
-        <div id="panel-code" class="h-full p-4">
-          <div id="empty-state" class="h-full min-h-[340px] flex flex-col items-center justify-center text-center px-4">
-            <div class="w-12 h-12 rounded-2xl bg-slate-800/80 border border-slate-700/70 flex items-center justify-center mb-3">
-              <i data-lucide="cpu" class="w-6 h-6 text-orange-400"></i>
-            </div>
-            <h2 class="text-sm font-semibold text-slate-200">Ready to Forge Phenomenal Code</h2>
-            <p class="text-xs text-slate-400 max-w-md mt-1.5 leading-relaxed">
-              Add your free GroqCloud API key (<span class="font-mono text-slate-300">gsk_...</span>) in the top right, or click <strong class="text-slate-200">Demo</strong> to preview an instant generation.
-            </p>
-          </div>
-          <pre id="code-pre" class="hidden text-xs sm:text-[13px] leading-relaxed overflow-x-auto"><code id="code-output" class="language-python"></code></pre>
-        </div>
-
-        <!-- Architecture & Notes Panel -->
-        <div id="panel-notes" class="hidden h-full p-4 text-xs sm:text-sm text-slate-300 leading-relaxed space-y-3 overflow-y-auto">
-          <p class="text-slate-500 italic">Generate code to view architectural notes, dependencies, and usage instructions.</p>
-        </div>
-
-        <!-- Live HTML Preview Panel -->
-        <div id="panel-preview" class="hidden h-full min-h-[400px] bg-white">
-          <iframe id="preview-iframe" title="Live HTML Preview" sandbox="allow-scripts" class="w-full h-full min-h-[420px] border-0"></iframe>
-        </div>
-      </div>
-
-      <!-- Quick Refine Action Bar -->
-      <div id="refine-bar" class="hidden px-3.5 py-2.5 border-t border-slate-800/90 bg-[#0b101b] flex flex-wrap items-center justify-between gap-2">
-        <span class="text-[11px] font-medium text-slate-400">Iterate on this code:</span>
-        <div class="flex flex-wrap items-center gap-1.5">
-          <button type="button" data-refine="Add comprehensive unit tests for this code using the standard testing framework." class="refine-btn px-2.5 py-1 rounded-md text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
-            + Add Unit Tests
-          </button>
-          <button type="button" data-refine="Refactor this code for maximum readability, strict typing, and edge-case error handling." class="refine-btn px-2.5 py-1 rounded-md text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
-            Refactor & Harden
-          </button>
-          <button type="button" data-refine="Optimize the time and space complexity of this code and explain the performance gains." class="refine-btn px-2.5 py-1 rounded-md text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
-            Optimize Speed
-          </button>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <!-- API Key Modal -->
-  <div id="modal-api" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-    <div class="w-full max-w-md rounded-2xl border border-slate-800 bg-[#0e1422] p-5 shadow-2xl">
-      <div class="flex items-center justify-between mb-3">
-        <div class="flex items-center gap-2">
-          <i data-lucide="key-round" class="w-4 h-4 text-orange-400"></i>
-          <h2 class="text-sm font-semibold text-white">GroqCloud API Configuration</h2>
-        </div>
-        <button id="btn-close-api" type="button" class="text-slate-400 hover:text-white transition">
-          <i data-lucide="x" class="w-4 h-4"></i>
-        </button>
-      </div>
-
-      <p class="text-xs text-slate-400 leading-relaxed mb-3">
-        Your API key is stored only in your browser's local storage and sent directly to <span class="font-mono text-slate-300">api.groq.com</span>. Get a free key at
-        <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer" class="text-orange-400 hover:underline">console.groq.com/keys</a>.
-      </p>
-
-      <div class="space-y-3">
-        <div>
-          <label for="input-api-key" class="block text-[11px] font-medium text-slate-300 mb-1">Groq API Key</label>
-          <div class="relative">
-            <input id="input-api-key" type="password" placeholder="gsk_..." class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 pr-9 text-xs font-mono text-white focus:outline-none focus:border-orange-500" />
-            <button id="btn-toggle-key-vis" type="button" class="absolute right-2.5 top-2 text-slate-400 hover:text-slate-200" title="Show/Hide Key">
-              <i data-lucide="eye" class="w-4 h-4"></i>
-            </button>
-          </div>
-        </div>
-
-        <div id="api-test-result" class="hidden text-xs rounded-lg p-2.5 border"></div>
-
-        <div class="flex items-center justify-between gap-2 pt-1">
-          <button id="btn-clear-key" type="button" class="px-3 py-2 rounded-lg text-xs font-medium text-rose-400 hover:bg-rose-500/10 transition">Remove Key</button>
-          <div class="flex items-center gap-2">
-            <button id="btn-test-key" type="button" class="px-3 py-2 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">Test & Fetch Models</button>
-            <button id="btn-save-key" type="button" class="px-4 py-2 rounded-lg text-xs font-semibold bg-orange-500 hover:bg-orange-400 text-slate-950 transition">Save</button>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- History Drawer -->
-  <div id="drawer-history" class="fixed inset-0 z-50 hidden justify-end bg-black/60 backdrop-blur-sm">
-    <div class="w-full max-w-sm h-full bg-[#0e1422] border-l border-slate-800 flex flex-col shadow-2xl">
-      <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between">
-        <div class="flex items-center gap-2">
-          <i data-lucide="history" class="w-4 h-4 text-orange-400"></i>
-          <h2 class="text-sm font-semibold text-white">Generation History</h2>
-        </div>
-        <div class="flex items-center gap-2">
-          <button id="btn-clear-history" type="button" class="text-[11px] text-rose-400 hover:text-rose-300">Clear All</button>
-          <button id="btn-close-history" type="button" class="text-slate-400 hover:text-white">
-            <i data-lucide="x" class="w-4 h-4"></i>
-          </button>
-        </div>
-      </div>
-      <div id="history-list" class="flex-1 overflow-y-auto p-3 space-y-2">
-        <p class="text-xs text-slate-500 text-center py-8">No saved generations yet.</p>
-      </div>
-    </div>
-  </div>
-
-  <!-- GitHub Config Modal -->
-  <div id="modal-gh" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-    <div class="w-full max-w-md rounded-2xl border border-slate-800 bg-[#0e1422] p-5 shadow-2xl">
-      <div class="flex items-center justify-between mb-3">
-        <div class="flex items-center gap-2">
-          <i data-lucide="git-branch" class="w-4 h-4 text-emerald-400"></i>
-          <h2 class="text-sm font-semibold text-white">GitHub Repository Sync</h2>
-        </div>
-        <button id="btn-close-gh" type="button" class="text-slate-400 hover:text-white transition">
-          <i data-lucide="x" class="w-4 h-4"></i>
-        </button>
-      </div>
-      <p class="text-xs text-slate-400 leading-relaxed mb-3">
-        Connect a GitHub repository to commit generated code directly. Credentials stay only in your browser's local storage.
-      </p>
-      <div class="space-y-2.5">
-        <div class="grid grid-cols-2 gap-2.5">
-          <div>
-            <label for="input-gh-owner" class="block text-[11px] font-medium text-slate-300 mb-1">Owner / Username</label>
-            <input id="input-gh-owner" type="text" placeholder="e.g., Rains746" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500" />
-          </div>
-          <div>
-            <label for="input-gh-repo" class="block text-[11px] font-medium text-slate-300 mb-1">Repository</label>
-            <input id="input-gh-repo" type="text" placeholder="e.g., Psycholexicon-focus" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500" />
-          </div>
-        </div>
-        <div>
-          <label for="input-gh-token" class="block text-[11px] font-medium text-slate-300 mb-1">Personal Access Token (repo scope)</label>
-          <input id="input-gh-token" type="password" placeholder="ghp_..." class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-emerald-500" />
-        </div>
-        <div id="gh-test-result" class="hidden text-xs rounded-lg p-2.5 border"></div>
-        <div class="flex items-center justify-between gap-2 pt-1">
-          <button id="btn-clear-gh" type="button" class="px-3 py-2 rounded-lg text-xs font-medium text-rose-400 hover:bg-rose-500/10 transition">Disconnect</button>
-          <button id="btn-save-gh" type="button" class="px-4 py-2 rounded-lg text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition">Save & Verify</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Push File Modal -->
-  <div id="modal-push" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-    <div class="w-full max-w-md rounded-2xl border border-slate-800 bg-[#0e1422] p-5 shadow-2xl">
-      <div class="flex items-center justify-between mb-3">
-        <div class="flex items-center gap-2">
-          <i data-lucide="upload-cloud" class="w-4 h-4 text-emerald-400"></i>
-          <h2 class="text-sm font-semibold text-white">Commit Code to GitHub</h2>
-        </div>
-        <button id="btn-close-push" type="button" class="text-slate-400 hover:text-white transition">
-          <i data-lucide="x" class="w-4 h-4"></i>
-        </button>
-      </div>
-      <div class="space-y-3">
-        <div>
-          <label for="input-push-path" class="block text-[11px] font-medium text-slate-300 mb-1">File Path in Repo</label>
-          <input id="input-push-path" type="text" placeholder="src/app.py" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-emerald-500" />
-        </div>
-        <div>
-          <label for="input-push-msg" class="block text-[11px] font-medium text-slate-300 mb-1">Commit Message</label>
-          <input id="input-push-msg" type="text" value="Add code generated via GroqForge" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500" />
-        </div>
-        <div id="push-status-msg" class="hidden text-xs rounded-lg p-2.5 border"></div>
-        <div class="flex justify-end gap-2 pt-1">
-          <button id="btn-confirm-push" type="button" class="px-4 py-2 rounded-lg text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition">Commit & Push</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Toast Notification -->
-  <div id="toast" class="fixed bottom-4 right-4 z-50 hidden items-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-xs font-medium text-white shadow-xl">
-    <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
-    <span id="toast-msg">Copied!</span>
-  </div>
-
-  <script>
-    (function () {
-      'use strict';
-
-      // Safe localStorage helpers
-      const storage = {
-        get(key, fallback = '') {
-          try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; }
-        },
-        set(key, val) {
-          try { localStorage.setItem(key, val); } catch {}
-        },
-        remove(key) {
-          try { localStorage.removeItem(key); } catch {}
-        }
-      };
-
-      // State
-      const state = {
-        apiKey: storage.get('groqforge_api_key', ''),
-        mode: 'architect',
-        isGenerating: false,
-        abortController: null,
-        rawMarkdown: '',
-        extractedCode: '',
-        extractedLang: 'python',
-        extractedNotes: '',
-        activeTab: 'code',
-        history: []
-      };
-
-      try {
-        const savedHist = storage.get('groqforge_history', '[]');
-        state.history = JSON.parse(savedHist);
-        if (!Array.isArray(state.history)) state.history = [];
-      } catch {
-        state.history = [];
-      }
-
-      // System Prompts per Mode
-      const MODE_PROMPTS = {
-        architect: `You are a Principal Software Engineer. Write clean, modular, production-ready code with zero placeholders or TODOs. Include proper error handling, type annotations where applicable, and clear structure. Format your response with:
-1. A single complete, runnable code block (\`\`\`language ... \`\`\`).
-2. A concise "Architecture & Usage" section explaining key design choices, dependencies, and how to run it.`,
-        algorithmic: `You are an Algorithms & Systems Performance Engineer. Write optimal, low-overhead code with best-in-class time and space complexity. Handle all edge cases cleanly. Format your response with:
-1. A single complete, runnable code block (\`\`\`language ... \`\`\`).
-2. A brief "Complexity & Benchmarks" section detailing Big-O time/space complexity and edge-case guarantees.`,
-        bot: `You are an Automation & Bot Developer. Write resilient, async-first scripts and CLI/bot applications (e.g., Telegram bots, scrapers, Termux/Android-compatible Python tools) with graceful shutdown, rate-limit awareness, and clean logging. Format your response with:
-1. A single complete, runnable code block (\`\`\`language ... \`\`\`).
-2. A brief "Setup & Environment" section listing required pip/npm packages and env vars.`,
-        ui: `You are a Senior Frontend Design Engineer. Write a self-contained, responsive, accessible single-file web component or HTML/CSS/JS app with modern styling and zero external build steps. Format your response with:
-1. A single complete, runnable \`\`\`html code block (with inline CSS/JS).
-2. A brief "UI & Interaction Notes" section.`
-      };
-
-      const STARTER_PROMPTS = {
-        telegram: 'Build an async Python Telegram quiz bot using python-telegram-bot v20+ with SQLite score persistence, inline keyboard buttons, and graceful error handling.',
-        ratelimit: 'Create a thread-safe Token Bucket rate limiter middleware in Python for FastAPI with per-IP tracking, custom headers (X-RateLimit-Remaining), and clean unit tests.',
-        widget: 'Build a sleek single-file HTML/CSS/JS Pomodoro focus timer with customizable work/break intervals, Web Audio API chime sound, and session counter.',
-        sql: 'Write a PostgreSQL query using CTEs and window functions to calculate monthly user cohort retention percentages from an events table (user_id, event_time).'
-      };
-
-      const DEMO_RESPONSES = {
-        telegram: `\`\`\`python
-import asyncio
-import logging
-import os
-import sqlite3
-from contextlib import closing
-from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
-from telegram.ext import Application, CallbackQueryHandler, CommandHandler, ContextTypes
-
-logging.basicConfig(
-    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
-    level=logging.INFO,
-)
-logger = logging.getLogger(__name__)
-
-DB_PATH = "quiz_scores.db"
-
-QUESTIONS = [
-    {
-        "q": "Which Python keyword defines an asynchronous coroutine?",
-        "options": ["defer", "async def", "yield from", "awaitable"],
-        "answer": 1,
-    },
-    {
-        "q": "What data structure offers O(1) average-time key lookup?",
-        "options": ["Linked List", "Binary Tree", "Hash Table (dict)", "Sorted Array"],
-        "answer": 2,
-    },
-]
-
-
-def init_db() -> None:
-    with closing(sqlite3.connect(DB_PATH)) as conn:
-        conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS scores (
-                user_id INTEGER PRIMARY KEY,
-                username TEXT,
-                points INTEGER NOT NULL DEFAULT 0
-            )
-            """
-        )
-        conn.commit()
-
-
-def add_point(user_id: int, username: str) -> int:
-    with closing(sqlite3.connect(DB_PATH)) as conn:
-        conn.execute(
-            """
-            INSERT INTO scores (user_id, username, points)
-            VALUES (?, ?, 1)
-            ON CONFLICT(user_id) DO UPDATE SET
-                points = points + 1,
-                username = excluded.username
-            """,
-            (user_id, username),
-        )
-        conn.commit()
-        row = conn.execute("SELECT points FROM scores WHERE user_id = ?", (user_id,)).fetchone()
-        return row[0] if row else 1
-
-
-async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    await update.message.reply_text("Welcome to QuizForge! Send /quiz to test your skills.")
-
-
-async def quiz(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    idx = context.user_data.get("q_idx", 0) % len(QUESTIONS)
-    item = QUESTIONS[idx]
-    keyboard = [
-        [InlineKeyboardButton(opt, callback_data=f"ans:{idx}:{i}")]
-        for i, opt in enumerate(item["options"])
-    ]
-    await update.message.reply_text(
-        f"Q{idx + 1}: {item['q']}",
-        reply_markup=InlineKeyboardMarkup(keyboard),
-    )
-
-
-async def handle_answer(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    query = update.callback_query
-    await query.answer()
-    _, idx_str, choice_str = query.data.split(":")
-    idx, choice = int(idx_str), int(choice_str)
-    item = QUESTIONS[idx]
-
-    user = query.from_user
-    if choice == item["answer"]:
-        total = add_point(user.id, user.username or user.first_name)
-        msg = f"Correct! Your total score is now {total}."
-    else:
-        correct_text = item["options"][item["answer"]]
-        msg = f"Not quite. The correct answer was: {correct_text}."
-
-    context.user_data["q_idx"] = idx + 1
-    await query.edit_message_text(f"{item['q']}\\n\\n{msg}\\nSend /quiz for the next question.")
-
-
-def main() -> None:
-    token = os.environ.get("TELEGRAM_BOT_TOKEN")
-    if not token:
-        raise RuntimeError("Set TELEGRAM_BOT_TOKEN in your environment.")
-    init_db()
-    app = Application.builder().token(token).build()
-    app.add_handler(CommandHandler("start", start))
-    app.add_handler(CommandHandler("quiz", quiz))
-    app.add_handler(CallbackQueryHandler(handle_answer, pattern=r"^ans:"))
-    logger.info("Bot polling started...")
-    app.run_polling(allowed_updates=Update.ALL_TYPES)
-
-
-if __name__ == "__main__":
-    main()
-\`\`\`
-
-### Architecture & Usage
-- **Persistence**: Uses SQLite \`ON CONFLICT DO UPDATE\` for atomic score increments without race conditions.
-- **Setup**: Install \`pip install python-telegram-bot>=20.0\`, export \`TELEGRAM_BOT_TOKEN\`, and run \`python bot.py\`.`,
-
-        widget: `\`\`\`html
-<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Focus Pomodoro</title>
-  <style>
-    body { font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; display: grid; place-items: center; min-height: 100vh; margin: 0; }
-    .card { background: #1e293b; padding: 2rem; border-radius: 1.25rem; text-align: center; width: 320px; box-shadow: 0 20px 40px rgba(0,0,0,0.4); border: 1px solid #334155; }
-    .time { font-size: 4rem; font-weight: 700; font-variant-numeric: tabular-nums; margin: 1rem 0; color: #fb923c; }
-    .row { display: flex; gap: 0.5rem; justify-content: center; }
-    button { padding: 0.6rem 1.1rem; border-radius: 0.6rem; border: none; font-weight: 600; cursor: pointer; background: #f97316; color: #0f172a; }
-    button.sec { background: #334155; color: #e2e8f0; }
-    .meta { font-size: 0.85rem; color: #94a3b8; margin-top: 1rem; }
-  </style>
+<meta charset="UTF-8">
+<title>Prompt Architect</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+  /* ======== Theme Variables ======== */
+  :root {
+    --bg:#ffffff;
+    --fg:#000000;
+    --accent:#0066ff;
+    --panel-bg:#f7f7f7;
+    --panel-fg:#111;
+  }
+  [data-theme="dark"] {
+    --bg:#1e1e1e;
+    --fg:#f0f0f0;
+    --panel-bg:#2d2d2d;
+    --panel-fg:#e0e0e0;
+  }
+
+  body, html{margin:0;padding:0;font-family:Arial,sans-serif;background:var(--bg);color:var(--fg);}
+  header{display:flex;align-items:center;justify-content:space-between;padding:1rem;background:var(--panel-bg);color:var(--panel-fg);}
+  header h1{margin:0;font-size:1.4rem;}
+  header button{background:var(--accent);color:#fff;border:none;padding:0.5rem 1rem;border-radius:4px;cursor:pointer;}
+  main{display:flex;flex-wrap:wrap;gap:1rem;padding:1rem;}
+  .panel{flex:1 1 45%;background:var(--panel-bg);border-radius:6px;padding:1rem;box-sizing:border-box;overflow:auto;}
+  textarea{width:100%;height:200px;border:none;background:#fff;color:#000;padding:0.5rem;border-radius:4px;resize:vertical;}
+  textarea:focus{outline:2px solid var(--accent);}
+  .btn-group{display:flex;gap:0.5rem;margin-top:0.5rem;}
+  button{background:var(--accent);color:#fff;border:none;padding:0.5rem 1rem;border-radius:4px;cursor:pointer;}
+  button:disabled{background:#888;cursor:not-allowed;}
+  #output{white-space:pre-wrap;line-height:1.4;}
+  footer{padding:0.5rem 1rem;font-size:0.85rem;color:var(--panel-fg);text-align:center;}
+  .counter{font-size:0.9rem;color:#666;margin-top:0.5rem;}
+  .theme-switch{margin-left:auto;cursor:pointer;}
+  @media (max-width:768px) {
+    main{flex-direction:column;}
+    .panel{flex-basis:100%;}
+  }
+</style>
 </head>
-<body>
-  <div class="card">
-    <div id="mode" style="font-size:0.85rem;text-transform:uppercase;letter-spacing:0.1em;color:#38bdf8;">Focus Block</div>
-    <div id="timer" class="time">25:00</div>
-    <div class="row">
-      <button id="toggle">Start</button>
-      <button id="reset" class="sec">Reset</button>
-    </div>
-    <div class="meta">Completed Sessions: <strong id="sessions">0</strong></div>
+<body data-theme="light">
+<header>
+  <h1>Prompt Architect</h1>
+  <div>
+    <button id="themeBtn" class="theme-switch">Dark</button>
+    <button id="resetBtn">Reset</button>
   </div>
-  <script>
-    let seconds = 25 * 60, running = false, iv = null, sessions = 0;
-    const timerEl = document.getElementById('timer');
-    const toggleBtn = document.getElementById('toggle');
-    const render = () => {
-      const m = String(Math.floor(seconds / 60)).padStart(2, '0');
-      const s = String(seconds % 60).padStart(2, '0');
-      timerEl.textContent = m + ':' + s;
-    };
-    const chime = () => {
-      const ctx = new (window.AudioContext || window.webkitAudioContext)();
-      const osc = ctx.createOscillator();
-      osc.frequency.value = 587.33;
-      osc.connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.25);
-    };
-    toggleBtn.onclick = () => {
-      running = !running;
-      toggleBtn.textContent = running ? 'Pause' : 'Start';
-      if (running) {
-        iv = setInterval(() => {
-          if (seconds > 0) { seconds--; render(); }
-          else { clearInterval(iv); running = false; sessions++; document.getElementById('sessions').textContent = sessions; toggleBtn.textContent = 'Start'; chime(); seconds = 25 * 60; render(); }
-        }, 1000);
-      } else clearInterval(iv);
-    };
-    document.getElementById('reset').onclick = () => { clearInterval(iv); running = false; toggleBtn.textContent = 'Start'; seconds = 25 * 60; render(); };
-  <\/script>
-</body>
-</html>
-\`\`\`
-
-### UI & Interaction Notes
-- **Live Preview Ready**: Switch to the **Live Preview** tab above to test the Pomodoro timer directly in the browser!
-- Uses \`AudioContext\` for a zero-asset completion chime.`
-      };
-
-      // DOM Elements
-      const el = {
-        selectModel: document.getElementById('select-model'),
-        selectLang: document.getElementById('select-lang'),
-        inputTemp: document.getElementById('input-temp'),
-        tempDisplay: document.getElementById('temp-display'),
-        toggleStream: document.getElementById('toggle-stream'),
-        promptInput: document.getElementById('prompt-input'),
-        btnClearPrompt: document.getElementById('btn-clear-prompt'),
-        btnGenerate: document.getElementById('btn-generate'),
-        btnGenerateLabel: document.getElementById('btn-generate-label'),
-        btnStop: document.getElementById('btn-stop'),
-        btnDemo: document.getElementById('btn-demo'),
-        errorInline: document.getElementById('error-inline'),
-        emptyState: document.getElementById('empty-state'),
-        codePre: document.getElementById('code-pre'),
-        codeOutput: document.getElementById('code-output'),
-        panelCode: document.getElementById('panel-code'),
-        panelNotes: document.getElementById('panel-notes'),
-        panelPreview: document.getElementById('panel-preview'),
-        previewIframe: document.getElementById('preview-iframe'),
-        tabCode: document.getElementById('tab-code'),
-        tabNotes: document.getElementById('tab-notes'),
-        tabPreview: document.getElementById('tab-preview'),
-        detectedLangBadge: document.getElementById('detected-lang-badge'),
-        btnCopy: document.getElementById('btn-copy'),
-        btnDownload: document.getElementById('btn-download'),
-        refineBar: document.getElementById('refine-bar'),
-        genIndicator: document.getElementById('gen-indicator'),
-        genStatusText: document.getElementById('gen-status-text'),
-        metricModel: document.getElementById('metric-model'),
-        metricSpeed: document.getElementById('metric-speed'),
-        metricLatency: document.getElementById('metric-latency'),
-        metricTokens: document.getElementById('metric-tokens'),
-        // API Modal
-        btnApiModal: document.getElementById('btn-api-modal'),
-        apiStatusDot: document.getElementById('api-status-dot'),
-        apiStatusLabel: document.getElementById('api-status-label'),
-        modalApi: document.getElementById('modal-api'),
-        btnCloseApi: document.getElementById('btn-close-api'),
-        inputApiKey: document.getElementById('input-api-key'),
-        btnToggleKeyVis: document.getElementById('btn-toggle-key-vis'),
-        apiTestResult: document.getElementById('api-test-result'),
-        btnClearKey: document.getElementById('btn-clear-key'),
-        btnTestKey: document.getElementById('btn-test-key'),
-        btnSaveKey: document.getElementById('btn-save-key'),
-        // History
-        btnHistoryToggle: document.getElementById('btn-history-toggle'),
-        historyCount: document.getElementById('history-count'),
-        drawerHistory: document.getElementById('drawer-history'),
-        btnCloseHistory: document.getElementById('btn-close-history'),
-        btnClearHistory: document.getElementById('btn-clear-history'),
-        historyList: document.getElementById('history-list'),
-        // Toast
-        btnPushGh: document.getElementById('btn-push-gh'),
-        btnGhModal: document.getElementById('btn-gh-modal'),
-        ghStatusDot: document.getElementById('gh-status-dot'),
-        ghStatusLabel: document.getElementById('gh-status-label'),
-        modalGh: document.getElementById('modal-gh'),
-        btnCloseGh: document.getElementById('btn-close-gh'),
-        inputGhOwner: document.getElementById('input-gh-owner'),
-        inputGhRepo: document.getElementById('input-gh-repo'),
-        inputGhToken: document.getElementById('input-gh-token'),
-        ghTestResult: document.getElementById('gh-test-result'),
-        btnClearGh: document.getElementById('btn-clear-gh'),
-        btnSaveGh: document.getElementById('btn-save-gh'),
-        modalPush: document.getElementById('modal-push'),
-        btnClosePush: document.getElementById('btn-close-push'),
-        inputPushPath: document.getElementById('input-push-path'),
-        inputPushMsg: document.getElementById('input-push-msg'),
-        pushStatusMsg: document.getElementById('push-status-msg'),
-        btnConfirmPush: document.getElementById('btn-confirm-push'),
-        toast: document.getElementById('toast'),
-        toastMsg: document.getElementById('toast-msg')
-      };
-
-      function showToast(msg) {
-        el.toastMsg.textContent = msg;
-        el.toast.classList.remove('hidden');
-        el.toast.classList.add('flex');
-        clearTimeout(showToast._t);
-        showToast._t = setTimeout(() => {
-          el.toast.classList.add('hidden');
-          el.toast.classList.remove('flex');
-        }, 2400);
-      }
-
-      function updateApiStatusUI() {
-        if (state.apiKey && state.apiKey.startsWith('gsk_')) {
-          el.apiStatusDot.className = 'w-2 h-2 rounded-full bg-emerald-400';
-          el.apiStatusLabel.textContent = 'Groq Connected';
-        } else if (state.apiKey) {
-          el.apiStatusDot.className = 'w-2 h-2 rounded-full bg-cyan-400';
-          el.apiStatusLabel.textContent = 'Key Saved';
-        } else {
-          el.apiStatusDot.className = 'w-2 h-2 rounded-full bg-amber-400';
-          el.apiStatusLabel.textContent = 'Add API Key';
-        }
-      }
-
-      function parseMarkdownOutput(md) {
-        const codeBlockRegex = /```([a-zA-Z0-9_+-]*)\n([\s\S]*?)(?:```|$)/;
-        const match = md.match(codeBlockRegex);
-        if (match) {
-          const lang = (match[1] || 'plaintext').toLowerCase();
-          const code = match[2].trimEnd();
-          const notes = md.replace(match[0], '').trim();
-          return { code, lang, notes };
-        }
-        return { code: md.trim(), lang: 'plaintext', notes: '' };
-      }
-
-      function renderOutput(md, isStreaming = false) {
-        state.rawMarkdown = md;
-        const { code, lang, notes } = parseMarkdownOutput(md);
-        state.extractedCode = code;
-        state.extractedLang = lang || 'plaintext';
-        state.extractedNotes = notes;
-
-        if (!code && !notes) {
-          el.emptyState.classList.remove('hidden');
-          el.codePre.classList.add('hidden');
-          return;
-        }
-
-        el.emptyState.classList.add('hidden');
-        el.codePre.classList.remove('hidden');
-        el.detectedLangBadge.textContent = state.extractedLang;
-        el.detectedLangBadge.classList.remove('hidden');
-
-        el.codeOutput.textContent = code;
-        el.codeOutput.className = `language-${state.extractedLang}`;
-        if (!isStreaming && typeof hljs !== 'undefined') {
-          try {
-            el.codeOutput.removeAttribute('data-highlighted');
-            hljs.highlightElement(el.codeOutput);
-          } catch {}
-        }
-
-        // Render Notes safely
-        if (notes) {
-          const formatted = notes
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/^### (.*)$/gm, '<h3 class="text-sm font-semibold text-white mt-3 mb-1">$1</h3>')
-            .replace(/^## (.*)$/gm, '<h2 class="text-base font-semibold text-white mt-3 mb-1">$1</h2>')
-            .replace(/\*\*(.*?)\*\*/g, '<strong class="text-slate-100 font-semibold">$1</strong>')
-            .replace(/`([^`]+)`/g, '<code class="px-1.5 py-0.5 rounded bg-slate-800 text-orange-300 font-mono text-[11px]">$1</code>')
-            .replace(/^- (.*)$/gm, '<li class="ml-4 list-disc text-slate-300 my-0.5">$1</li>')
-            .replace(/\n\n/g, '<br><br>');
-          el.panelNotes.innerHTML = `<div class="space-y-2">${formatted}</div>`;
-        } else {
-          el.panelNotes.innerHTML = '<p class="text-slate-500 italic">No additional architectural notes were included.</p>';
-        }
-
-        // Show/Hide Live Preview tab for HTML
-        const isHtml = state.extractedLang === 'html' || code.trim().toLowerCase().startsWith('<!doctype html');
-        if (isHtml) {
-          el.tabPreview.classList.remove('hidden');
-          if (!isStreaming) {
-            el.previewIframe.srcdoc = code;
-          }
-        } else {
-          el.tabPreview.classList.add('hidden');
-          if (state.activeTab === 'preview') switchTab('code');
-        }
-
-        el.btnCopy.disabled = !code;
-        el.btnDownload.disabled = !code;
-        el.btnPushGh.disabled = !code;
-        if (!isStreaming && code) {
-          el.refineBar.classList.remove('hidden');
-        }
-      }
-
-      function switchTab(tab) {
-        state.activeTab = tab;
-        [el.tabCode, el.tabNotes, el.tabPreview].forEach(btn => {
-          btn.classList.remove('bg-slate-800', 'text-white');
-          btn.classList.add('text-slate-400');
-        });
-        [el.panelCode, el.panelNotes, el.panelPreview].forEach(p => p.classList.add('hidden'));
-
-        if (tab === 'code') {
-          el.tabCode.classList.add('bg-slate-800', 'text-white');
-          el.tabCode.classList.remove('text-slate-400');
-          el.panelCode.classList.remove('hidden');
-        } else if (tab === 'notes') {
-          el.tabNotes.classList.add('bg-slate-800', 'text-white');
-          el.tabNotes.classList.remove('text-slate-400');
-          el.panelNotes.classList.remove('hidden');
-        } else if (tab === 'preview') {
-          el.tabPreview.classList.add('bg-slate-800', 'text-white');
-          el.tabPreview.classList.remove('text-slate-400');
-          el.panelPreview.classList.remove('hidden');
-          if (state.extractedCode) el.previewIframe.srcdoc = state.extractedCode;
-        }
-      }
-
-      function saveToHistory(prompt, model, md) {
-        const entry = {
-          id: Date.now(),
-          prompt: prompt.slice(0, 120),
-          fullPrompt: prompt,
-          model,
-          lang: state.extractedLang,
-          md,
-          createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-        };
-        state.history.unshift(entry);
-        if (state.history.length > 20) state.history.pop();
-        storage.set('groqforge_history', JSON.stringify(state.history));
-        renderHistory();
-      }
-
-      function renderHistory() {
-        el.historyCount.textContent = String(state.history.length);
-        if (state.history.length === 0) {
-          el.historyList.innerHTML = '<p class="text-xs text-slate-500 text-center py-8">No saved generations yet.</p>';
-          return;
-        }
-        el.historyList.innerHTML = state.history.map(item => `
-          <div data-hist-id="${item.id}" class="hist-item cursor-pointer rounded-lg border border-slate-800 bg-slate-900/70 hover:border-orange-500/40 p-2.5 transition">
-            <div class="flex items-center justify-between gap-2 mb-1">
-              <span class="px-1.5 py-0.5 rounded text-[10px] font-mono bg-slate-800 text-cyan-300">${item.lang || 'code'}</span>
-              <span class="text-[10px] text-slate-500">${item.createdAt}</span>
-            </div>
-            <p class="text-xs text-slate-200 line-clamp-2">${item.prompt.replace(/</g, '&lt;')}</p>
-            <p class="text-[10px] font-mono text-slate-500 mt-1 truncate">${item.model}</p>
-          </div>
-        `).join('');
-      }
-
-      function setGeneratingUI(active) {
-        state.isGenerating = active;
-        el.btnGenerate.disabled = active;
-        el.btnGenerateLabel.textContent = active ? 'Forging...' : 'Generate Code';
-        if (active) {
-          el.btnStop.classList.remove('hidden');
-          el.genIndicator.className = 'w-2 h-2 rounded-full bg-orange-400 animate-pulse-dot';
-          el.genStatusText.textContent = 'Generating on Groq LPU...';
-          el.refineBar.classList.add('hidden');
-        } else {
-          el.btnStop.classList.add('hidden');
-          el.genIndicator.className = 'w-2 h-2 rounded-full bg-emerald-400';
-          el.genStatusText.textContent = 'Complete';
-        }
-      }
-
-      async function generateWithGroq(promptOverride = null) {
-        const userPrompt = (promptOverride || el.promptInput.value).trim();
-        el.errorInline.classList.add('hidden');
-
-        if (!userPrompt) {
-          el.errorInline.textContent = 'Enter a coding prompt first.';
-          el.errorInline.classList.remove('hidden');
-          return;
-        }
-
-        if (!state.apiKey) {
-          el.modalApi.classList.remove('hidden');
-          el.modalApi.classList.add('flex');
-          el.apiTestResult.textContent = 'Paste your Groq API key (gsk_...) to run live inference, or close and click Demo.';
-          el.apiTestResult.className = 'text-xs rounded-lg p-2.5 border border-amber-500/40 bg-amber-500/10 text-amber-200';
-          el.apiTestResult.classList.remove('hidden');
-          return;
-        }
-
-        const model = el.selectModel.value;
-        const targetLang = el.selectLang.value;
-        const temp = parseFloat(el.inputTemp.value) || 0.2;
-        const useStream = el.toggleStream.checked;
-
-        const langInstruction = targetLang === 'auto'
-          ? 'Choose the most suitable language and stack for the task.'
-          : `Write the solution in ${targetLang}.`;
-
-        const systemPrompt = `${MODE_PROMPTS[state.mode]}\n${langInstruction}`;
-        const messages = [{ role: 'system', content: systemPrompt }];
-
-        if (promptOverride && state.extractedCode) {
-          messages.push({ role: 'assistant', content: state.rawMarkdown });
-          messages.push({ role: 'user', content: promptOverride });
-        } else {
-          messages.push({ role: 'user', content: userPrompt });
-        }
-
-        state.abortController = new AbortController();
-        setGeneratingUI(true);
-        el.metricModel.textContent = model;
-        el.metricSpeed.textContent = '-- tok/s';
-        el.metricLatency.textContent = '-- ms';
-        el.metricTokens.textContent = '0 tokens';
-
-        const t0 = performance.now();
-        let firstTokenTime = null;
-        let fullText = '';
-        let approxTokens = 0;
-
-        try {
-          const resp = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-            method: 'POST',
-            headers: {
-              'Authorization': `Bearer ${state.apiKey}`,
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-              model,
-              messages,
-              temperature: temp,
-              stream: useStream
-            }),
-            signal: state.abortController.signal
-          });
-
-          if (!resp.ok) {
-            let errMsg = `HTTP ${resp.status}`;
-            try {
-              const errJson = await resp.json();
-              errMsg = errJson.error?.message || errMsg;
-            } catch {}
-            throw new Error(errMsg);
-          }
-
-          if (useStream) {
-            const reader = resp.body.getReader();
-            const decoder = new TextDecoder('utf-8');
-            let buffer = '';
-
-            while (true) {
-              const { value, done } = await reader.read();
-              if (done) break;
-              buffer += decoder.decode(value, { stream: true });
-              const lines = buffer.split('\n');
-              buffer = lines.pop() || '';
-
-              for (const line of lines) {
-                const trimmed = line.trim();
-                if (!trimmed.startsWith('data:')) continue;
-                const payload = trimmed.slice(5).trim();
-                if (payload === '[DONE]') continue;
-                try {
-                  const json = JSON.parse(payload);
-                  const delta = json.choices?.[0]?.delta?.content || '';
-                  if (delta) {
-                    if (!firstTokenTime) {
-                      firstTokenTime = performance.now();
-                      el.metricLatency.textContent = `${Math.round(firstTokenTime - t0)} ms TTFT`;
-                    }
-                    fullText += delta;
-                    approxTokens += 1;
-                    const elapsedSec = Math.max((performance.now() - (firstTokenTime || t0)) / 1000, 0.05);
-                    el.metricSpeed.textContent = `${Math.round(approxTokens / elapsedSec)} tok/s`;
-                    el.metricTokens.textContent = `${approxTokens} tokens`;
-                    renderOutput(fullText, true);
-                  }
-                  if (json.x_groq?.usage) {
-                    const u = json.x_groq.usage;
-                    if (u.completion_tokens) el.metricTokens.textContent = `${u.completion_tokens} tokens`;
-                    if (u.completion_time && u.completion_tokens) {
-                      el.metricSpeed.textContent = `${Math.round(u.completion_tokens / u.completion_time)} tok/s`;
-                    }
-                  }
-                } catch {}
-              }
-            }
-          } else {
-            const data = await resp.json();
-            fullText = data.choices?.[0]?.message?.content || '';
-            const totalMs = Math.round(performance.now() - t0);
-            const compTokens = data.usage?.completion_tokens || Math.round(fullText.length / 4);
-            const compTime = data.usage?.completion_time || totalMs / 1000;
-            el.metricLatency.textContent = `${totalMs} ms`;
-            el.metricTokens.textContent = `${compTokens} tokens`;
-            el.metricSpeed.textContent = `${Math.round(compTokens / Math.max(compTime, 0.01))} tok/s`;
-          }
-
-          renderOutput(fullText, false);
-          saveToHistory(userPrompt, model, fullText);
-        } catch (err) {
-          if (err.name === 'AbortError') {
-            el.genStatusText.textContent = 'Stopped';
-            renderOutput(fullText, false);
-          } else {
-            el.genIndicator.className = 'w-2 h-2 rounded-full bg-rose-500';
-            el.genStatusText.textContent = 'Error';
-            el.errorInline.textContent = err.message;
-            el.errorInline.classList.remove('hidden');
-            showToast(`API Error: ${err.message}`);
-          }
-        } finally {
-          setGeneratingUI(false);
-          state.abortController = null;
-        }
-      }
-
-      async function runDemo() {
-        if (state.isGenerating) return;
-        const isHtmlPrompt = el.promptInput.value.toLowerCase().includes('html') || el.promptInput.value.toLowerCase().includes('pomodoro') || el.selectLang.value === 'HTML/CSS/JS';
-        const sampleKey = isHtmlPrompt ? 'widget' : 'telegram';
-        if (!el.promptInput.value.trim()) {
-          el.promptInput.value = STARTER_PROMPTS[sampleKey];
-        }
-        const sampleText = DEMO_RESPONSES[sampleKey];
-
-        setGeneratingUI(true);
-        el.metricModel.textContent = 'demo / gpt-oss-120b';
-        el.metricLatency.textContent = '92 ms TTFT';
-
-        let i = 0;
-        const chunkSize = 28;
-        const iv = setInterval(() => {
-          i += chunkSize;
-          const slice = sampleText.slice(0, i);
-          renderOutput(slice, true);
-          el.metricTokens.textContent = `${Math.round(slice.length / 4)} tokens`;
-          el.metricSpeed.textContent = '520 tok/s';
-          if (i >= sampleText.length) {
-            clearInterval(iv);
-            renderOutput(sampleText, false);
-            setGeneratingUI(false);
-            if (sampleKey === 'widget') {
-              showToast('Demo ready! Try the Live Preview tab.');
-            }
-          }
-        }, 16);
-      }
-
-      // Event Listeners
-      document.querySelectorAll('.mode-pill').forEach(btn => {
-        btn.addEventListener('click', () => {
-          state.mode = btn.dataset.mode;
-          document.querySelectorAll('.mode-pill').forEach(b => {
-            b.className = 'mode-pill px-2 py-1.5 rounded-lg text-[11px] font-medium border text-center transition bg-slate-900/70 border-slate-800 text-slate-400 hover:text-slate-200';
-          });
-          btn.className = 'mode-pill px-2 py-1.5 rounded-lg text-[11px] font-medium border text-center transition bg-orange-500/15 border-orange-500/50 text-orange-300';
-        });
-      });
-
-      el.inputTemp.addEventListener('input', () => {
-        el.tempDisplay.textContent = `Temp: ${parseFloat(el.inputTemp.value).toFixed(1)}`;
-      });
-
-      document.querySelectorAll('.starter-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const key = btn.dataset.starter;
-          el.promptInput.value = STARTER_PROMPTS[key] || '';
-          el.promptInput.focus();
-        });
-      });
-
-      el.btnClearPrompt.addEventListener('click', () => {
-        el.promptInput.value = '';
-        el.promptInput.focus();
-      });
-
-      el.btnGenerate.addEventListener('click', () => generateWithGroq());
-      el.btnDemo.addEventListener('click', runDemo);
-      el.btnStop.addEventListener('click', () => {
-        if (state.abortController) state.abortController.abort();
-      });
-
-      el.promptInput.addEventListener('keydown', (e) => {
-        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-          e.preventDefault();
-          generateWithGroq();
-        }
-      });
-
-      el.tabCode.addEventListener('click', () => switchTab('code'));
-      el.tabNotes.addEventListener('click', () => switchTab('notes'));
-      el.tabPreview.addEventListener('click', () => switchTab('preview'));
-
-      document.querySelectorAll('.refine-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          if (!state.apiKey) {
-            showToast('Add your Groq API key to iterate on code.');
-            return;
-          }
-          generateWithGroq(btn.dataset.refine);
-        });
-      });
-
-      el.btnCopy.addEventListener('click', async () => {
-        if (!state.extractedCode) return;
-        try {
-          await navigator.clipboard.writeText(state.extractedCode);
-          showToast('Code copied to clipboard!');
-        } catch {
-          const ta = document.createElement('textarea');
-          ta.value = state.extractedCode;
-          document.body.appendChild(ta);
-          ta.select();
-          document.execCommand('copy');
-          document.body.removeChild(ta);
-          showToast('Code copied!');
-        }
-      });
-
-      el.btnDownload.addEventListener('click', () => {
-        if (!state.extractedCode) return;
-        const extMap = {
-          python: 'py', py: 'py', javascript: 'js', js: 'js',
-          typescript: 'ts', ts: 'ts', html: 'html', css: 'css',
-          sql: 'sql', bash: 'sh', sh: 'sh', rust: 'rs', json: 'json', jsx: 'jsx', tsx: 'tsx'
-        };
-        const ext = extMap[state.extractedLang] || 'txt';
-        const blob = new Blob([state.extractedCode], { type: 'text/plain;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `groqforge_snippet.${ext}`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-        showToast(`Downloaded groqforge_snippet.${ext}`);
-      });
-
-      // API Modal Logic
-      el.btnApiModal.addEventListener('click', () => {
-        el.inputApiKey.value = state.apiKey;
-        el.apiTestResult.classList.add('hidden');
-        el.modalApi.classList.remove('hidden');
-        el.modalApi.classList.add('flex');
-      });
-
-      el.btnCloseApi.addEventListener('click', () => {
-        el.modalApi.classList.add('hidden');
-        el.modalApi.classList.remove('flex');
-      });
-
-      el.btnToggleKeyVis.addEventListener('click', () => {
-        el.inputApiKey.type = el.inputApiKey.type === 'password' ? 'text' : 'password';
-      });
-
-      el.btnSaveKey.addEventListener('click', () => {
-        state.apiKey = el.inputApiKey.value.trim();
-        storage.set('groqforge_api_key', state.apiKey);
-        updateApiStatusUI();
-        el.modalApi.classList.add('hidden');
-        el.modalApi.classList.remove('flex');
-        showToast(state.apiKey ? 'Groq API key saved!' : 'API key cleared.');
-      });
-
-      el.btnClearKey.addEventListener('click', () => {
-        state.apiKey = '';
-        el.inputApiKey.value = '';
-        storage.remove('groqforge_api_key');
-        updateApiStatusUI();
-        el.apiTestResult.classList.add('hidden');
-        showToast('API key removed.');
-      });
-
-      el.btnTestKey.addEventListener('click', async () => {
-        const key = el.inputApiKey.value.trim();
-        if (!key) return;
-        el.apiTestResult.textContent = 'Connecting to api.groq.com...';
-        el.apiTestResult.className = 'text-xs rounded-lg p-2.5 border border-slate-700 bg-slate-800 text-slate-300';
-        el.apiTestResult.classList.remove('hidden');
-
-        try {
-          const r = await fetch('https://api.groq.com/openai/v1/models', {
-            headers: { 'Authorization': `Bearer ${key}` }
-          });
-          if (!r.ok) throw new Error(`HTTP ${r.status} — Check your API key`);
-          const json = await r.json();
-          const chatModels = (json.data || [])
-            .map(m => m.id)
-            .filter(id => !id.includes('whisper') && !id.includes('orpheus') && !id.includes('guard'))
-            .sort();
-
-          if (chatModels.length > 0) {
-            const current = el.selectModel.value;
-            el.selectModel.innerHTML = chatModels.map(id => `<option value="${id}">${id}</option>`).join('');
-            if (chatModels.includes(current)) el.selectModel.value = current;
-          }
-
-          state.apiKey = key;
-          storage.set('groqforge_api_key', key);
-          updateApiStatusUI();
-          el.apiTestResult.textContent = `Connected! Loaded ${chatModels.length} active Groq models.`;
-          el.apiTestResult.className = 'text-xs rounded-lg p-2.5 border border-emerald-500/40 bg-emerald-500/10 text-emerald-300';
-        } catch (err) {
-          el.apiTestResult.textContent = `Connection failed: ${err.message}`;
-          el.apiTestResult.className = 'text-xs rounded-lg p-2.5 border border-rose-500/40 bg-rose-500/10 text-rose-300';
-        }
-      });
-
-      // History Drawer Logic
-      el.btnHistoryToggle.addEventListener('click', () => {
-        el.drawerHistory.classList.remove('hidden');
-        el.drawerHistory.classList.add('flex');
-      });
-      el.btnCloseHistory.addEventListener('click', () => {
-        el.drawerHistory.classList.add('hidden');
-        el.drawerHistory.classList.remove('flex');
-      });
-      el.btnClearHistory.addEventListener('click', () => {
-        state.history = [];
-        storage.remove('groqforge_history');
-        renderHistory();
-      });
-      el.historyList.addEventListener('click', (e) => {
-        const card = e.target.closest('.hist-item');
-        if (!card) return;
-        const id = Number(card.dataset.histId);
-        const found = state.history.find(h => h.id === id);
-        if (found) {
-          el.promptInput.value = found.fullPrompt;
-          renderOutput(found.md, false);
-          el.drawerHistory.classList.add('hidden');
-          el.drawerHistory.classList.remove('flex');
-        }
-      });
-
-      // GitHub Sync Logic
-      state.ghOwner = storage.get('groqforge_gh_owner', '');
-      state.ghRepo = storage.get('groqforge_gh_repo', '');
-      state.ghToken = storage.get('groqforge_gh_token', '');
-
-      function updateGhStatusUI() {
-        if (state.ghOwner && state.ghRepo && state.ghToken) {
-          el.ghStatusDot.className = 'w-2 h-2 rounded-full bg-emerald-400';
-          el.ghStatusLabel.textContent = state.ghRepo;
-        } else {
-          el.ghStatusDot.className = 'w-2 h-2 rounded-full bg-slate-500';
-          el.ghStatusLabel.textContent = 'GitHub';
-        }
-      }
-
-      el.btnGhModal.addEventListener('click', () => {
-        el.inputGhOwner.value = state.ghOwner;
-        el.inputGhRepo.value = state.ghRepo;
-        el.inputGhToken.value = state.ghToken;
-        el.ghTestResult.classList.add('hidden');
-        el.modalGh.classList.remove('hidden');
-        el.modalGh.classList.add('flex');
-      });
-
-      el.btnCloseGh.addEventListener('click', () => {
-        el.modalGh.classList.add('hidden');
-        el.modalGh.classList.remove('flex');
-      });
-
-      el.btnClearGh.addEventListener('click', () => {
-        state.ghOwner = ''; state.ghRepo = ''; state.ghToken = '';
-        storage.remove('groqforge_gh_owner');
-        storage.remove('groqforge_gh_repo');
-        storage.remove('groqforge_gh_token');
-        el.inputGhOwner.value = ''; el.inputGhRepo.value = ''; el.inputGhToken.value = '';
-        updateGhStatusUI();
-        el.ghTestResult.classList.add('hidden');
-        showToast('GitHub disconnected.');
-      });
-
-      el.btnSaveGh.addEventListener('click', async () => {
-        const owner = el.inputGhOwner.value.trim();
-        const repo = el.inputGhRepo.value.trim();
-        const token = el.inputGhToken.value.trim();
-        if (!owner || !repo || !token) {
-          el.ghTestResult.textContent = 'Please fill in owner, repository, and token.';
-          el.ghTestResult.className = 'text-xs rounded-lg p-2.5 border border-amber-500/40 bg-amber-500/10 text-amber-200';
-          el.ghTestResult.classList.remove('hidden');
-          return;
-        }
-        el.ghTestResult.textContent = 'Verifying repository access...';
-        el.ghTestResult.className = 'text-xs rounded-lg p-2.5 border border-slate-700 bg-slate-800 text-slate-300';
-        el.ghTestResult.classList.remove('hidden');
-        try {
-          const r = await fetch(`https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`, {
-            headers: { 'Authorization': `Bearer ${token}`, 'Accept': 'application/vnd.github+json' }
-          });
-          if (!r.ok) throw new Error(`HTTP ${r.status} — Check repo name and token`);
-          state.ghOwner = owner; state.ghRepo = repo; state.ghToken = token;
-          storage.set('groqforge_gh_owner', owner);
-          storage.set('groqforge_gh_repo', repo);
-          storage.set('groqforge_gh_token', token);
-          updateGhStatusUI();
-          el.ghTestResult.textContent = `Connected to ${owner}/${repo}!`;
-          el.ghTestResult.className = 'text-xs rounded-lg p-2.5 border border-emerald-500/40 bg-emerald-500/10 text-emerald-300';
-        } catch (err) {
-          el.ghTestResult.textContent = `Failed: ${err.message}`;
-          el.ghTestResult.className = 'text-xs rounded-lg p-2.5 border border-rose-500/40 bg-rose-500/10 text-rose-300';
-        }
-      });
-
-      el.btnPushGh.addEventListener('click', () => {
-        if (!state.ghOwner || !state.ghRepo || !state.ghToken) {
-          el.btnGhModal.click();
-          return;
-        }
-        const extMap = { python: 'py', javascript: 'js', typescript: 'ts', html: 'html', sql: 'sql', bash: 'sh', rust: 'rs' };
-        const ext = extMap[state.extractedLang] || 'txt';
-        el.inputPushPath.value = ext === 'html' ? 'index.html' : `generated_code.${ext}`;
-        el.pushStatusMsg.classList.add('hidden');
-        el.modalPush.classList.remove('hidden');
-        el.modalPush.classList.add('flex');
-      });
-
-      el.btnClosePush.addEventListener('click', () => {
-        el.modalPush.classList.add('hidden');
-        el.modalPush.classList.remove('flex');
-      });
-
-      el.btnConfirmPush.addEventListener('click', async () => {
-        const filePath = el.inputPushPath.value.trim().replace(/^\/+/, '');
-        const msg = el.inputPushMsg.value.trim() || 'Add code via GroqForge';
-        if (!filePath || !state.extractedCode) return;
-
-        el.btnConfirmPush.disabled = true;
-        el.pushStatusMsg.textContent = `Pushing ${filePath}...`;
-        el.pushStatusMsg.className = 'text-xs rounded-lg p-2.5 border border-slate-700 bg-slate-800 text-slate-300';
-        el.pushStatusMsg.classList.remove('hidden');
-
-        try {
-          const apiBase = `https://api.github.com/repos/${encodeURIComponent(state.ghOwner)}/${encodeURIComponent(state.ghRepo)}/contents/${filePath}`;
-          const headers = {
-            'Authorization': `Bearer ${state.ghToken}`,
-            'Accept': 'application/vnd.github+json',
-            'Content-Type': 'application/json'
-          };
-          let sha = null;
-          const checkResp = await fetch(apiBase, { headers });
-          if (checkResp.ok) {
-            const existing = await checkResp.json();
-            sha = existing.sha;
-          }
-          const b64 = btoa(unescape(encodeURIComponent(state.extractedCode)));
-          const body = { message: msg, content: b64 };
-          if (sha) body.sha = sha;
-
-          const putResp = await fetch(apiBase, { method: 'PUT', headers, body: JSON.stringify(body) });
-          if (!putResp.ok) {
-            const errData = await putResp.json().catch(() => ({}));
-            throw new Error(errData.message || `HTTP ${putResp.status}`);
-          }
-          el.pushStatusMsg.textContent = `Pushed ${filePath} to ${state.ghOwner}/${state.ghRepo}!`;
-          el.pushStatusMsg.className = 'text-xs rounded-lg p-2.5 border border-emerald-500/40 bg-emerald-500/10 text-emerald-300';
-          showToast(`Committed ${filePath} to GitHub!`);
-        } catch (err) {
-          el.pushStatusMsg.textContent = `Push failed: ${err.message}`;
-          el.pushStatusMsg.className = 'text-xs rounded-lg p-2.5 border border-rose-500/40 bg-rose-500/10 text-rose-300';
-        } finally {
-          el.btnConfirmPush.disabled = false;
-        }
-      });
-
-      // Initialize
-      updateApiStatusUI();
-      updateGhStatusUI();
-      renderHistory();
-      if (typeof lucide !== 'undefined') {
-        lucide.createIcons();
-      }
-    })();
-  </script>
-</body>
-</html>
+</header>
+
+<main>
+  <!-- Raw Input Panel -->
+  <div class="panel">
+    <h2>Raw Input</h2>
+    <textarea id="rawInput" placeholder="Paste or type your unstructured text here..."></textarea>
+    <div class="counter"><span id="wordCount">0</span> words / <span id="charCount">0</span> chars</div>
+    <div class="btn-group">
+      <button id="cleanBtn">Clean</button>
+      <button id="enhanceBtn">Enhance</button>
+      <button id="analyzeBtn">Analyze</button>
+      <button id="downloadBtn" disabled>Download TXT</button>
+    </div>
+  </div>
+
+  <!-- Output Panel -->
+  <div class="panel">
+    <h2>Refined Prompt</h2>
+    <pre id="output"></pre>
+    <div class="btn-group">
+      <button id="copyBtn" disabled>Copy</button>
+    </div>
+  </div>
+</main>
+
+<footer>
+  Prompt Architect © 2026
+</footer>
+
+<script>
+/* ======== Utility Functions ======== */
+const countText = (txt) => {
+  const words = txt.trim().split(/\s+/).filter(Boolean);
+  return { words: words.length, chars: txt.length };
+};
+
+const simpleClean = (txt) => {
+  // Rule‑based cleanup: trim, remove double spaces, basic punctuation fix
+  let res = txt.trim()
+    .replace(/\s{2,}/g, ' ')            // collapse whitespace
+    .replace(/(\w)[?!.]{2,}/g, '$1.')    // single punctuation
+    .replace(/([a-z])([A-Z])/g, '$1 $2') // split camel case
+    .replace(/\b(I|We|They)\b/gi, m => m.toUpperCase());
+  return res;
+};
+
+const downloadText = (txt, filename='prompt.txt') => {
+  const blob = new Blob([txt], {type: 'text/plain'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(a.href);
+};
+
+const copyToClipboard = async (txt) => {
+  try{ await navigator.clipboard.writeText(txt); alert('Copied to clipboard!'); }
+  catch(e){ alert('Copy failed'); }
+};
+
+/* ======== DOM Elements ======== */
+const rawInput = document.getElementById('rawInput');
+const outputEl = document.getElementById('output');
+const wordCountEl = document.getElementById('wordCount');
+const charCountEl = document.getElementById('charCount');
+const cleanBtn = document.getElementById('cleanBtn');
+const enhanceBtn = document.getElementById('enhanceBtn');
+const analyzeBtn = document.getElementById('analyzeBtn');
+const copyBtn = document.getElementById('copyBtn');
+const downloadBtn = document.getElementById('downloadBtn');
+const themeBtn = document.getElementById('themeBtn');
+const resetBtn = document.getElementById('resetBtn');
+
+/* ======== Event Listeners ======== */
+rawInput.addEventListener('input', () => {
+  const {words,chars} = countText(rawInput.value);
+  wordCountEl.textContent = words;
+  charCountEl.textContent = chars;
+});
+
+cleanBtn.addEventListener('click', () => processAction('clean'));
+enhanceBtn.addEventListener('click', () => processAction('enhance'));
+analyzeBtn.addEventListener('click', () => processAction('analyze'));
+copyBtn.addEventListener('click', () => copyToClipboard(outputEl.textContent));
+downloadBtn.addEventListener('click', () => downloadText(outputEl.textContent));
+resetBtn.addEventListener('click', () => {rawInput.value='';outputEl.textContent='';updateButtons();});
+themeBtn.addEventListener('click', toggleTheme);
+
+function updateButtons(){
+  const hasText = rawInput.value.trim().length>0;
+  cleanBtn.disabled=!hasText;
+  enhanceBtn.disabled=!hasText;
+  analyzeBtn.disabled=!hasText;
+  copyBtn.disabled=outputEl.textContent.length===0;
+  downloadBtn.disabled=outputEl.textContent.length===0;
+}
+
+function toggleTheme(){
+  const curr = document.body.dataset.theme;
+  const next = curr==='light'?'dark':'light';
+  document.body.dataset.theme=next;
+  themeBtn.textContent=next==='light'?'Dark':'Light';
+}
+
+/* ======== Backend Interaction ======== */
+async function callAI(action, text){
+  // Replace '/api/ai' with your actual endpoint
+  try{
+    const resp = await fetch('/api/ai', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({action, text})
+    });
+    if(!resp.ok) throw new Error('Server error');
+    const data = await resp.json();
+    return data.result || '';
+  }catch(e){
+    console.warn('AI request failed, falling back to rule‑based:', e);
