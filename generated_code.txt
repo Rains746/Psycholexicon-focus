@@ -1,0 +1,211 @@
+/**
+ * PromptEngine – A lightweight, rule‑based + optional AI prompt refinement toolkit.
+ * 
+ * The engine focuses on preserving user intent, detecting ambiguity/contradiction,
+ * and producing several output variants (clean, professional, advanced, etc.).
+ * If an AI endpoint is configured via `process.env.AI_API_KEY`, it delegates
+ * advanced structuring to that service; otherwise it falls back to deterministic
+ * regex‑based transformations.
+ * 
+ * The code is written for Node.js / Vite/React environments (ES modules).
+ * 
+ * Usage example:
+ *   import { PromptEngine } from './prompt-engine';
+ *   const engine = new PromptEngine();
+ *   const result = await engine.refine(
+ *     rawText,
+ *     { mode: 'Professional', aiEnabled: true }
+ *   );
+ *   console.log(result.prompt);
+ */
+
+import fetch from 'node-fetch'; // or use the built‑in fetch in modern Node
+
+type OutputMode =
+  | 'Clean'
+  | 'Professional'
+  | 'Advanced'
+  | 'Technical'
+  | 'Concise'
+  | 'Detailed';
+
+interface RefineOptions {
+  mode?: OutputMode;
+  aiEnabled?: boolean; // If true, attempt to call external AI
+  // Optional callback for logging
+  logger?: (msg: string) => void;
+}
+
+interface RefineResult {
+  prompt: string;
+  notes: string[]; // e.g., ambiguity warnings, contradictions
+}
+
+export class PromptEngine {
+  private readonly aiEndpoint: string = 'https://api.openai.com/v1/chat/completions';
+  private readonly aiModel: string = 'gpt-4o-mini';
+  private readonly apiKey: string | undefined = process.env.AI_API_KEY;
+
+  constructor() {}
+
+  /**
+   * Main public method: refine the raw user text.
+   */
+  async refine(raw: string, opts: RefineOptions = {}): Promise<RefineResult> {
+    const { mode = 'Clean', aiEnabled = false, logger = console.log } = opts;
+    logger(`Refining in ${mode} mode, AI enabled: ${aiEnabled}`);
+
+    const trimmed = raw.trim();
+    if (!trimmed) {
+      return { prompt: '', notes: ['Input is empty'] };
+    }
+
+    // Step 1: Detect issues
+    const notes = [
+      ...this.detectAmbiguity(trimmed),
+      ...this.detectContradiction(trimmed),
+    ];
+
+    // Step 2: Either call AI or do rule‑based
+    let refined: string;
+    if (aiEnabled && this.apiKey && !['Concise', 'Technical'].includes(mode)) {
+      try {
+        refined = await this.callAI(trimmed, mode);
+        logger(`AI refinement succeeded`);
+      } catch (err) {
+        logger(`AI refinement failed (${err}); falling back to rules`);
+        refined = this.ruleBased(trimmed, mode);
+      }
+    } else {
+      refined = this.ruleBased(trimmed, mode);
+    }
+
+    // Step 3: Post‑process: strip accidental AI hallucinations
+    refined = this.antiHallucination(refined, trimmed);
+
+    return { prompt: refined.trim(), notes };
+  }
+
+  /* -------------------------------------------------------------------------- */
+  /*                         INTERNAL HELPERS – RULE‑BASED                        */
+  /* -------------------------------------------------------------------------- */
+
+  /**
+   * Simple rule‑based transformations:
+   *  - Remove duplicate sentences.
+   *  - Fix basic grammar via regex.
+   *  - Expand or condense based on mode.
+   */
+  private ruleBased(text: string, mode: OutputMode): string {
+    let out = text;
+
+    // 1. Remove duplicate sentences (case‑insensitive)
+    out = this.removeDuplicateSentences(out);
+
+    // 2. Basic grammar: capitalize sentence starts, remove trailing spaces
+    out = this.basicGrammar(out);
+
+    // 3. Mode‑specific tweaks
+    switch (mode) {
+      case 'Clean':
+        out = this.cleanVersion(out);
+        break;
+      case 'Professional':
+        out = this.professionalVersion(out);
+        break;
+      case 'Advanced':
+        out = this.advancedVersion(out);
+        break;
+      case 'Concise':
+        out = this.conciseVersion(out);
+        break;
+      case 'Detailed':
+        out = this.detailedVersion(out);
+        break;
+      case 'Technical':
+        out = this.technicalVersion(out);
+        break;
+    }
+
+    return out;
+  }
+
+  private removeDuplicateSentences(txt: string): string {
+    const sentences = txt
+      .split(/(?<=[.!?])\s+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const seen = new Set<string>();
+    const unique = sentences.filter((s) => {
+      const key = s.toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    return unique.join(' ');
+  }
+
+  private basicGrammar(txt: string): string {
+    // Capitalize first letter after punctuation
+    return txt
+      .replace(/(^|\.\s+)([a-z])/g, (m, p1, p2) => `${p1}${p2.toUpperCase()}`)
+      .replace(/\s+/g, ' ');
+  }
+
+  private cleanVersion(txt: string): string {
+    // Remove filler words and redundancies
+    return txt.replace(/\b(?:just|actually|really|very)\b/g, '').trim();
+  }
+
+  private professionalVersion(txt: string): string {
+    // Add formal tone, replace slang
+    return txt
+      .replace(/\b(?:i\'m|we're|you\'re|they\'re)\b/gi, (m) =>
+        m.replace('\'', ' ')
+      )
+      .trim();
+  }
+
+  private advancedVersion(txt: string): string {
+    // Prioritize instructions hierarchy
+    const parts = txt.split(/(?:\n|\r\n)/).filter(Boolean);
+    const hierarchy: string[] = [];
+    const mandatory: string[] = [];
+    const preferences: string[] = [];
+    const optional: string[] = [];
+
+    for (const line of parts) {
+      const l = line.toLowerCase();
+      if (l.includes('must') || l.includes('required')) mandatory.push(line);
+      else if (l.includes('should') || l.includes('prefer')) preferences.push(line);
+      else optional.push(line);
+    }
+
+    hierarchy.push(...mandatory, ...preferences, ...optional);
+    return hierarchy.join(' ');
+  }
+
+  private conciseVersion(txt: string): string {
+    // Remove adjectives and adverbs
+    return txt
+      .replace(/\b(?:very|really|quite|extremely|just)\b/gi, '')
+      .replace(/\b(?:quickly|slowly|carefully|happily)\b/gi, '')
+      .trim();
+  }
+
+  private detailedVersion(txt: string): string {
+    // Duplicate each instruction with a short explanation
+    const parts = txt.split(/(?:\n|\r\n)/).filter(Boolean);
+    const expanded = parts
+      .map((p) => `${p} (This instruction ensures that ...)`)
+      .join(' ');
+    return expanded;
+  }
+
+  private technicalVersion(txt: string): string {
+    // Convert to imperative, use code‑like bullets
+    const parts = txt.split(/(?:\n|\r\n)/).filter(Boolean);
+    const technical = parts
+      .map((p) => `- ${p}`)
+      .join('\n');
+    return `### Technical Instructions\n${technical
